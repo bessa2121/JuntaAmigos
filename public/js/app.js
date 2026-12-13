@@ -21,12 +21,29 @@ async function run(route, body) {
     toast(e.message);
   }
 }
-function login() {
+const field = (label, name, type = 'text', extra = '') => `<label>${label}<input name="${name}" type="${type}" ${extra} required></label>`;
+const screens = {
+  login: ['Entrar', 'current-password', 'Senha'],
+  create: ['Criar conta', 'new-password', 'Senha (6 ou mais caracteres)'],
+  recover: ['Redefinir senha', 'new-password', 'Nova senha']
+};
+function login(mode = 'login') {
+  const [action, auto, label] = screens[mode];
   app.innerHTML = `<section class="login">${logo}<h1>Junta</h1>
-  <p>O dia, o lugar e o preço que cabem pra todo mundo, sem expor ninguém.</p>
-  <form data-form="enter"><label>Apelido<input name="nick" autocomplete="username" required></label>
-  <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
-  <button>Entrar</button><button class="ghost" name="create" value="1">Criar conta</button></form></section>`;
+  <p>${mode === 'recover' ? 'Use o código que você guardou ao criar a conta.' : 'O dia, o lugar e o preço que cabem pra todo mundo.'}</p>
+  ${mode === 'recover' ? '' : `<div class="switch">${['login', 'create'].map(k => `<button class="${k === mode ? 'sel' : ''}" data-screen="${k}">${screens[k][0]}</button>`).join('')}</div>`}
+  <form data-form="enter" data-kind="${mode}">${field('Apelido', 'nick', 'text', 'autocomplete="username" autocapitalize="none"')}
+  ${mode === 'recover' ? field('Código de recuperação', 'code', 'text', 'autocapitalize="none"') : ''}
+  ${field(label, 'password', 'password', `autocomplete="${auto}" minlength="6"`)}
+  ${mode === 'login' ? '' : field('Repita a senha', 'confirm', 'password', 'autocomplete="new-password"')}
+  <button type="button" class="link" data-show="1">Mostrar senha</button><button>${action}</button></form>
+  <button class="link" data-screen="${mode === 'recover' ? 'login' : 'recover'}">${mode === 'recover' ? 'Voltar para Entrar' : 'Esqueci minha senha'}</button></section>`;
+}
+function saveCode(code) {
+  app.innerHTML = `<section class="login">${logo}<h2>Guarde seu código</h2>
+  <p>É o único jeito de recuperar a conta. Ele não será mostrado de novo.</p>
+  <p class="code">${code}</p><button class="ghost" data-copy="${code}">Copiar código</button>
+  <button data-act="continue">Já guardei, continuar</button></section>`;
 }
 function calendar() {
   const g = data.group, y = month.getFullYear(), m = month.getMonth();
@@ -72,7 +89,7 @@ function profile() {
 function render() {
   if (!data.group) return app.innerHTML = `<section class="login">${logo}<h1>Sua turma</h1>
     <form data-form="create"><label>Nome do novo grupo<input name="name" maxlength="40" required></label><button>Criar grupo</button></form>
-    <form data-form="join"><label>Código de convite<input name="code" required></label><button class="ghost">Entrar no grupo</button></form></section>`;
+    <form data-form="join"><label>Código de convite<input name="code" required></label><button class="ghost">Entrar no grupo</button></form><button class="link" data-act="logout">Sair da conta</button></section>`;
   app.innerHTML = `<nav>${[['cal', 'Agenda'], ['pin', 'Lugares'], ['user', 'Eu']].map(([k, l]) => `<button class="${tab === k ? 'sel' : ''}" data-tab="${k}">${icon(k)}${l}</button>`).join('')}</nav>
   <h1>${esc(data.group.name)}</h1><div class="view">${{ cal: calendar, pin: places, user: profile }[tab]()}</div>`;
 }
@@ -80,12 +97,28 @@ app.addEventListener('submit', async e => {
   e.preventDefault();
   const kind = e.target.dataset.form, body = Object.fromEntries(new FormData(e.target, e.submitter));
   if (kind !== 'enter') return run(kind, body);
-  try { token.set((await api('enter', body)).token); run(); } catch (err) { toast(err.message); }
+  const mode = e.target.dataset.kind;
+  if (mode !== 'login' && body.password !== body.confirm) return toast('As senhas não são iguais.');
+  const button = e.submitter || e.target.querySelector('button:not([type])');
+  button.disabled = true;
+  try {
+    const r = await api('enter', { ...body, mode });
+    token.set(r.token);
+    r.recovery ? saveCode(r.recovery) : run();
+  } catch (err) { toast(err.message); button.disabled = false; }
 });
 app.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
+  if (d.screen) login(d.screen);
+  if (d.show) {
+    const show = b.textContent === 'Mostrar senha';
+    app.querySelectorAll('[name=password],[name=confirm]').forEach(i => i.type = show ? 'text' : 'password');
+    b.textContent = show ? 'Ocultar senha' : 'Mostrar senha';
+  }
+  if (d.copy) navigator.clipboard.writeText(d.copy).then(() => toast('Código copiado.'), () => toast('Anote o código.'));
+  if (d.act === 'continue') run();
   if (d.tab) { tab = d.tab; run(); }
   if (d.month) { month = new Date(month.getFullYear(), month.getMonth() + +d.month, 1); run(); }
   if (d.mode) { mode = d.mode; render(); }
@@ -93,6 +126,6 @@ app.addEventListener('click', e => {
   if (d.vote) run('vote', { id: d.vote });
   if (d.remove) run('fixed', { day: d.remove, remove: true });
   if (d.act === 'leave') run('leave', {});
-  if (d.act === 'logout') { token.set(null); login(); }
+  if (d.act === 'logout') api('logout', {}).catch(() => {}).finally(() => { token.set(null); tab = 'cal'; login(); });
 });
 token.get() ? run() : login();

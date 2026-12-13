@@ -1,4 +1,4 @@
-import { enter, auth, fail } from './auth.js';
+import { enter, auth, logout, fail } from './auth.js';
 import { view, act } from './group.js';
 import { transaction } from './store.js';
 const hits = new Map();
@@ -23,6 +23,7 @@ export async function handle(req, res) {
     }
     const data = await transaction(() => {
       if (route === 'enter') return enter(body);
+      if (route === 'logout') return logout(req.headers.authorization);
       const key = auth(req.headers.authorization);
       if (req.method === 'POST') act(key, route, body);
       return view(key, month);

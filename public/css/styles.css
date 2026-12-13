@@ -35,3 +35,4 @@ nav button{flex:1;display:grid;justify-items:center;background:none;color:#fff;p
 #toast.on{translate:-50% 0;visibility:visible}
 @media(min-width:800px){main{padding-bottom:40px}.view{grid-template-columns:3fr 2fr}nav{position:static;width:360px;margin:0 0 24px auto}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.switch .sel{background:var(--sun)}.link{background:none;text-decoration:underline;justify-self:center}.code{font:800 1.5rem monospace;background:var(--card);padding:16px;border-radius:14px;user-select:all;overflow-wrap:anywhere}.login>button{margin:4px}
