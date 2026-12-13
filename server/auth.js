@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { db, save } from './store.js';
+import { db } from './store.js';
 const hash = (p, s) => crypto.scryptSync(p, s, 32).toString('hex');
 export const fail = (msg, status = 400) => { throw Object.assign(new Error(msg), { status }); };
 export function enter({ nick, password, create }) {
@@ -16,7 +16,6 @@ export function enter({ nick, password, create }) {
   } else if (!u || hash(password, u.salt) !== u.hash) fail('Apelido ou senha incorretos.', 401);
   const token = crypto.randomBytes(24).toString('hex');
   db.sessions[token] = { key, exp: Date.now() + 2592e6 };
-  save();
   return { token };
 }
 export function auth(header = '') {

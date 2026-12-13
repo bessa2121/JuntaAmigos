@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { db, save } from './store.js';
+import { db } from './store.js';
 import { fail } from './auth.js';
 const MIN = 3;
 const members = code => Object.values(db.users).filter(u => u.group === code);
@@ -58,5 +58,4 @@ export function act(key, action, b) {
     const p = g.places.find(p => p.id === b.id) || fail('Local não encontrado.');
     p.votes = p.votes.includes(key) ? p.votes.filter(v => v !== key) : [...p.votes, key];
   } else fail('Ação desconhecida.', 404);
-  save();
 }
